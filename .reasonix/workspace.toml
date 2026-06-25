@@ -1,0 +1,7 @@
+﻿[workspace]
+name = "personal-homepage"
+description = "Vue 3 + Spring Boot 个人主页 - WSL Ubuntu-24.04"
+wsl_distro = "Ubuntu-24.04"
+wsl_user = "lzy959"
+wsl_home = "/home/lzy959"
+wsl_project_root = "/home/lzy959/project/personal-homepage"
