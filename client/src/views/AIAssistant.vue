@@ -4,6 +4,7 @@ import { sendAiMessage } from '../api'
 import type { ChatMessage } from '../types'
 
 const messages = ref<ChatMessage[]>([])
+const conversationId = ref<string>('')
 const input = ref('')
 const loading = ref(false)
 const error = ref('')
@@ -30,13 +31,17 @@ async function handleSend() {
   // 发送请求
   loading.value = true
   try {
-    // 构建历史记录（不含最新欢迎词，仅传对话轮次）
-    const history = messages.value
-      .slice(1, -1) // 去掉欢迎词和当前用户消息
-      .map(m => ({ role: m.role, content: m.content })) as ChatMessage[]
-
-    const res = await sendAiMessage({ message: text, history })
-    const reply = res.data.data?.reply || '抱歉，暂时无法获取回答。'
+    // 携带会话 ID 实现多轮记忆（服务端自动维护历史）
+    const res = await sendAiMessage({
+      conversationId: conversationId.value || undefined,
+      message: text,
+    })
+    const data = res.data.data
+    // 保存服务端返回的会话 ID
+    if (data?.conversationId) {
+      conversationId.value = data.conversationId
+    }
+    const reply = data?.reply || '抱歉，暂时无法获取回答。'
 
     messages.value.push({ role: 'assistant', content: reply })
   } catch (e: any) {

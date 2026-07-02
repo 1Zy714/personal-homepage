@@ -23,7 +23,8 @@ public class AiController {
 
     @PostMapping("/chat")
     public Result<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request) {
-        log.info("AI 查询请求: message={}, historySize={}",
+        log.info("AI 查询请求: conversationId={}, message={}, historySize={}",
+                request.getConversationId(),
                 truncate(request.getMessage(), 50),
                 request.getHistory() != null ? request.getHistory().size() : 0);
 
