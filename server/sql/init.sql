@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS project (
     sort_order INT DEFAULT 0 COMMENT '排序',
     created_at DATETIME COMMENT '创建时间',
     updated_at DATETIME COMMENT '更新时间',
-    status INT DEFAULT 1 COMMENT '状态: 0-隐藏, 1-可见'
+    status INT DEFAULT 1 COMMENT '状态: 0-隐藏, 1-可见',
+    code_lines BIGINT DEFAULT 0 COMMENT '代码行数',
+    featured TINYINT(1) DEFAULT 0 COMMENT '是否精选: 0-否, 1-是'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='项目表';
 
 -- 留言表
@@ -61,4 +63,4 @@ CREATE TABLE IF NOT EXISTS user (
 
 -- 插入默认管理员 (密码: admin123, BCrypt加密)
 INSERT INTO user (username, password, nickname, bio, created_at) VALUES
-('admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '管理员', '个人主页管理员', NOW());
+('admin', '$2a$12$4bmsSPJi1pY8vw/4h6ORdeZfm6201Az/r9QaUk0MPlfAxbec5jL/2', '管理员', '个人主页管理员', NOW());

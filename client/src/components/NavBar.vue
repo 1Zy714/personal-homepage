@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { useRouter, useRoute } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const route = useRoute()
+const authStore = useAuthStore()
 
 const navItems = [
   { path: '/', name: '首页' },
   { path: '/projects', name: '项目' },
   { path: '/blog', name: '博客' },
   { path: '/skills', name: '技能' },
+  { path: '/ai', name: 'AI 助手' },
   { path: '/contact', name: '联系' },
 ]
 </script>
@@ -27,6 +30,27 @@ const navItems = [
         >
           {{ item.name }}
         </div>
+        <div class="nav-divider"></div>
+        <div
+          v-if="!authStore.isLoggedIn"
+          class="nav-item"
+          :class="{ active: route.path === '/auth' }"
+          @click="router.push('/auth')"
+        >
+          登录
+        </div>
+        <template v-else>
+          <div
+            class="nav-item"
+            :class="{ active: route.path.startsWith('/admin') }"
+            @click="router.push('/admin')"
+          >
+            管理
+          </div>
+          <div class="nav-item logout" @click="authStore.logout(); router.push('/')">
+            退出
+          </div>
+        </template>
       </div>
     </div>
   </nav>
@@ -79,5 +103,21 @@ const navItems = [
 .nav-item.active {
   background: #3498db;
   color: #fff;
+}
+
+.nav-item.logout {
+  color: #e74c3c;
+}
+
+.nav-item.logout:hover {
+  background: #fde8e8;
+}
+
+.nav-divider {
+  width: 1px;
+  height: 24px;
+  background: #e0e0e0;
+  margin: 0 0.3rem;
+  align-self: center;
 }
 </style>

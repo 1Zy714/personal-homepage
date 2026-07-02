@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ApiResult, PageData, BlogItem, BlogDetail, BlogQuery, Project, ContactForm, LoginForm, LoginResult, UserProfile } from '../types'
+import type { ApiResult, PageData, BlogItem, BlogDetail, BlogQuery, BlogForm, Project, ProjectQuery, ProjectStats, ProjectForm, ContactForm, ContactItem, LoginForm, LoginResult, UserProfile, AiChatRequest, AiChatResponse } from '../types'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || 'http://localhost:8080/api',
@@ -66,6 +66,75 @@ export function login(form: LoginForm) {
   return api.post<ApiResult<LoginResult>>('/auth/login', form)
 }
 
+// 项目列表
+export function getProjectList() {
+  return api.get<ApiResult<Project[]>>('/projects')
+}
+
+// 项目详情
+export function getProjectDetail(id: number) {
+  return api.get<ApiResult<Project>>(`/projects/${id}`)
+}
+
+// 创建项目
+export function createProject(data: ProjectForm) {
+  return api.post<ApiResult<Project>>('/projects', data)
+}
+
+// 更新项目
+export function updateProject(id: number, data: ProjectForm) {
+  return api.put<ApiResult<Project>>(`/projects/${id}`, data)
+}
+
+// 删除项目
+export function deleteProject(id: number) {
+  return api.delete<ApiResult<null>>(`/projects/${id}`)
+}
+
+// 分页搜索项目
+export function searchProjects(params?: ProjectQuery) {
+  return api.get<ApiResult<PageData<Project>>>('/projects/page', { params })
+}
+
+// 项目统计
+export function getProjectStats() {
+  return api.get<ApiResult<ProjectStats>>('/projects/stats')
+}
+
+// 导出项目
+export function exportProjects() {
+  return api.get('/projects/export', { responseType: 'blob' })
+}
+
+// 导入项目
+export function importProjects(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return api.post<ApiResult<string>>('/projects/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+// 提交留言
+export function submitContact(data: ContactForm) {
+  return api.post<ApiResult<null>>('/contact', data)
+}
+
+// 留言列表
+export function getContactList(page = 1, size = 10) {
+  return api.get<ApiResult<PageData<ContactItem>>>('/contact', { params: { page, size } })
+}
+
+// 个人资料
+export function getProfile() {
+  return api.get<ApiResult<UserProfile>>('/profile')
+}
+
+// 更新个人资料
+export function updateProfile(data: Partial<UserProfile>) {
+  return api.put<ApiResult<UserProfile>>('/profile', data)
+}
+
 // 博客列表
 export function getBlogList(params?: BlogQuery) {
   return api.get<ApiResult<PageData<BlogItem>>>('/blog', { params })
@@ -76,17 +145,22 @@ export function getBlogDetail(id: number) {
   return api.get<ApiResult<BlogDetail>>(`/blog/${id}`)
 }
 
-// 项目列表
-export function getProjectList() {
-  return api.get<ApiResult<Project[]>>('/projects')
+// 创建博客
+export function createBlog(data: BlogForm) {
+  return api.post<ApiResult<BlogDetail>>('/blog', data)
 }
 
-// 提交留言
-export function submitContact(data: ContactForm) {
-  return api.post<ApiResult<null>>('/contact', data)
+// 更新博客
+export function updateBlog(id: number, data: BlogForm) {
+  return api.put<ApiResult<BlogDetail>>(`/blog/${id}`, data)
 }
 
-// 个人资料
-export function getProfile() {
-  return api.get<ApiResult<UserProfile>>('/profile')
+// 删除博客
+export function deleteBlog(id: number) {
+  return api.delete<ApiResult<null>>(`/blog/${id}`)
+}
+
+// AI 助手
+export function sendAiMessage(data: AiChatRequest) {
+  return api.post<ApiResult<AiChatResponse>>('/ai/chat', data)
 }

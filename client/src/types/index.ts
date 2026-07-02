@@ -43,6 +43,60 @@ export interface Project {
   techStack: string
   demoUrl: string
   githubUrl: string
+  sortOrder: number
+  status: number       // 0-hidden, 1-visible
+  codeLines: number
+  featured: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProjectQuery {
+  keyword?: string
+  techStack?: string
+  status?: number
+  featured?: boolean
+  page?: number
+  size?: number
+}
+
+export interface TechStackStat {
+  techStack: string
+  count: number
+}
+
+export interface ProjectStats {
+  totalProjects: number
+  visibleCount: number
+  hiddenCount: number
+  featuredCount: number
+  totalCodeLines: number
+  techStackStats: TechStackStat[]
+}
+
+// ---- 博客 ----
+export interface BlogForm {
+  title: string
+  summary?: string
+  content: string
+  coverImage?: string
+  category?: string
+  tags?: string
+  status?: number
+}
+
+// ---- 项目 ----
+export interface ProjectForm {
+  name: string
+  description?: string
+  coverImage?: string
+  techStack?: string
+  demoUrl?: string
+  githubUrl?: string
+  sortOrder?: number
+  status?: number
+  codeLines?: number
+  featured?: boolean
 }
 
 // ---- 留言 ----
@@ -50,6 +104,15 @@ export interface ContactForm {
   name: string
   email: string
   message: string
+}
+
+export interface ContactItem {
+  id: number
+  name: string
+  email: string
+  message: string
+  isRead: number       // 0-unread, 1-read
+  createdAt: string
 }
 
 // ---- 用户/登录 ----
@@ -69,4 +132,20 @@ export interface UserProfile {
   bio: string
   email: string
   socialLinks: string
+}
+
+// ---- AI 助手 ----
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AiChatRequest {
+  message: string
+  history?: ChatMessage[]
+}
+
+export interface AiChatResponse {
+  reply: string
+  history: ChatMessage[]
 }
