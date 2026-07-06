@@ -12,6 +12,7 @@ const navItems = [
   { path: '/blog', name: '博客' },
   { path: '/skills', name: '技能' },
   { path: '/ai', name: 'AI 助手' },
+  { path: '/tools', name: '工具' },
   { path: '/contact', name: '联系' },
 ]
 </script>

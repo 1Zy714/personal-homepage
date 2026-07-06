@@ -16,6 +16,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/skills', name: 'Skills', component: Skills },
   { path: '/contact', name: 'Contact', component: Contact },
   { path: '/ai', name: 'AIAssistant', component: () => import('../views/AIAssistant.vue') },
+  { path: '/tools', name: 'Tools', component: () => import('../views/Tools.vue') },
 
   // 登录
   { path: '/auth', name: 'Auth', component: () => import('../views/Auth.vue') },

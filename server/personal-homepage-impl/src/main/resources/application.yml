@@ -7,7 +7,7 @@ spring:
     name: personal-homepage
   ai:
     openai:
-      api-key: ${AI_API_KEY:sk-1266b352815f459986911008ab1b18d2}
+      api-key: ${AI_API_KEY}
       base-url: https://api.deepseek.com
       chat:
         options:

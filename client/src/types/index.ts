@@ -149,3 +149,27 @@ export interface AiChatResponse {
   reply: string
   history: ChatMessage[]
 }
+
+// ---- 工具 ----
+
+export interface TimestampRequest {
+  value: string
+  type: 'timestamp_to_date' | 'date_to_timestamp'
+  format?: string
+}
+
+export interface TimestampResponse {
+  originalValue: string
+  unit: string
+  date: string
+  iso: string
+  timestampMs: number
+  timestampSec: number
+}
+
+export interface ExcelExtractResponse {
+  rows: number
+  columns: string[]
+  result: string[]
+  raw: string[][]
+}

@@ -17,6 +17,11 @@ LOG_FILE="$SCRIPT_DIR/server.log"
 
 cd "$SCRIPT_DIR"
 
+# 加载环境变量（如存在 .env 文件）
+if [ -f ".env" ]; then
+  source .env
+fi
+
 stop_server() {
   if [ -f "$PID_FILE" ]; then
     local pid=$(cat "$PID_FILE")
@@ -63,11 +68,14 @@ MAVEN_OPTS="-Dspring-boot.run.profiles=dev"
 
 if [ "$1" = "--detach" ]; then
   echo "Starting in background (log: $LOG_FILE)..."
-  nohup mvn spring-boot:run -pl personal-homepage-impl -am > "$LOG_FILE" 2>&1 &
+  # 先构建依赖模块，再单独运行 impl
+  mvn process-classes -pl personal-homepage-impl -am -q 2>/dev/null
+  nohup mvn spring-boot:run -pl personal-homepage-impl > "$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
   echo "$APP_NAME started (PID $(cat $PID_FILE))"
   echo "Watch logs: tail -f $LOG_FILE"
 else
-  # 前台启动
-  mvn spring-boot:run -pl personal-homepage-impl -am
+  # 先构建依赖模块，再前台运行
+  mvn process-classes -pl personal-homepage-impl -am -q 2>/dev/null
+  mvn spring-boot:run -pl personal-homepage-impl
 fi

@@ -27,6 +27,11 @@ Thumbs.db
 .env
 .env.local
 
+# Server
+.server.pid
+
 # Maven
 !server/target/*.jar
 log/
+
+daily/

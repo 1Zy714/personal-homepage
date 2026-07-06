@@ -1,5 +1,11 @@
 #!/bin/bash
 cd "$(dirname "$0")"
+
+# 加载环境变量（如存在 .env 文件）
+if [ -f ".env" ]; then
+  source .env
+fi
+
 JAR="personal-homepage-impl/target/personal-homepage-impl-1.0.0.jar"
 LOG="server.log"
 PID_FILE=".server.pid"

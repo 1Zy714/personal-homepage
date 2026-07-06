@@ -164,3 +164,40 @@ export function deleteBlog(id: number) {
 export function sendAiMessage(data: AiChatRequest) {
   return api.post<ApiResult<AiChatResponse>>('/ai/chat', data)
 }
+
+// ---- 工具 ----
+
+// 时间戳转换
+export function convertTimestamp(data: TimestampRequest) {
+  return api.post<ApiResult<TimestampResponse>>('/tools/timestamp', data)
+}
+
+// MD 文档转换
+export function convertDocument(file: File, targetFormat: string) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('targetFormat', targetFormat)
+  return api.post('/tools/convert', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    responseType: 'blob',
+  })
+}
+
+// Excel 提取
+export function extractExcel(
+  file: File,
+  includeColumns: string,
+  rowRange?: string,
+  formatTemplate?: string,
+  sheetName?: string,
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('includeColumns', includeColumns)
+  if (rowRange) formData.append('rowRange', rowRange)
+  if (formatTemplate) formData.append('formatTemplate', formatTemplate)
+  if (sheetName) formData.append('sheetName', sheetName)
+  return api.post<ApiResult<ExcelExtractResponse>>('/tools/excel/extract', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
