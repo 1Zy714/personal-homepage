@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { convertTimestamp, convertDocument, extractExcel } from '../api'
-import type { TimestampResponse, ExcelExtractResponse } from '../types'
+import { ref, computed } from 'vue'
+import { convertTimestamp, convertDocument, extractExcel, executeSql } from '../api'
+import type { TimestampResponse, ExcelExtractResponse, SqlExecuteResponse, SqlStatementResult } from '../types'
 
 // ---- Tab 切换 ----
-const activeTab = ref<'timestamp' | 'convert' | 'excel'>('timestamp')
+const activeTab = ref<'timestamp' | 'convert' | 'excel' | 'sql'>('timestamp')
 
 // ============ 时间戳转换 ============
 const tsValue = ref('')
@@ -131,6 +131,91 @@ function copyExcelResult() {
   if (!excelResult.value?.result) return
   navigator.clipboard.writeText(excelResult.value.result.join('\n'))
 }
+
+// ============ SQL 执行 ============
+const token = localStorage.getItem('token')
+const isLoggedIn = computed(() => !!token)
+const loginUrl = computed(() => `/auth?redirect=${encodeURIComponent(window.location.pathname)}`)
+
+const sqlInput = ref('')
+const sqlParams = ref<Record<string, string>>({})
+const paramKeys = ref<string[]>([])
+const sqlResult = ref<SqlExecuteResponse | null>(null)
+const sqlLoading = ref(false)
+const sqlError = ref('')
+
+/** 第一步：分析 SQL */
+async function handleAnalyze() {
+  if (!sqlInput.value.trim()) return
+  sqlLoading.value = true
+  sqlError.value = ''
+  sqlResult.value = null
+  paramKeys.value = []
+  sqlParams.value = {}
+  try {
+    const res = await executeSql({ sql: sqlInput.value })
+    const data = res.data.data
+    sqlResult.value = data
+    if (data.params?.length) {
+      paramKeys.value = data.params.map(p => p.name)
+      data.params.forEach(p => { sqlParams.value[p.name] = '' })
+    }
+  } catch (e: any) {
+    if (e.response?.status === 403) {
+      sqlError.value = '🔒 未登录或登录已过期，请先登录后再执行 SQL'
+    } else {
+      sqlError.value = e.response?.data?.message || e.message || 'SQL 执行失败'
+    }
+  } finally {
+    sqlLoading.value = false
+  }
+}
+
+/** 第二步：带参数执行 */
+async function handleExecute() {
+  if (!sqlInput.value.trim()) return
+  sqlLoading.value = true
+  sqlError.value = ''
+  try {
+    const params: Record<string, string> = {}
+    paramKeys.value.forEach(k => {
+      if (sqlParams.value[k]) params[k] = sqlParams.value[k]
+    })
+    const res = await executeSql({
+      sql: sqlInput.value,
+      params: Object.keys(params).length ? params : undefined,
+    })
+    sqlResult.value = res.data.data
+  } catch (e: any) {
+    if (e.response?.status === 403) {
+      sqlError.value = '🔒 未登录或登录已过期，请先登录后再执行 SQL'
+    } else {
+      sqlError.value = e.response?.data?.message || e.message || 'SQL 执行失败'
+    }
+  } finally {
+    sqlLoading.value = false
+  }
+}
+
+/** 结果折叠状态 */
+const expandedResults = ref(new Set<number>())
+function toggleResult(idx: number) {
+  if (expandedResults.value.has(idx)) expandedResults.value.delete(idx)
+  else expandedResults.value.add(idx)
+}
+
+/** 复制 SQL 执行结果为 JSON */
+function copySqlResult() {
+  if (!sqlResult.value) return
+  navigator.clipboard.writeText(JSON.stringify(sqlResult.value.results, null, 2))
+}
+
+/** 格式化结果值 */
+function formatCell(val: any): string {
+  if (val === null) return 'NULL'
+  if (val === undefined) return ''
+  return String(val)
+}
 </script>
 
 <template>
@@ -143,6 +228,7 @@ function copyExcelResult() {
       <button :class="['tab', { active: activeTab === 'timestamp' }]" @click="activeTab = 'timestamp'">⏱ 时间戳转换</button>
       <button :class="['tab', { active: activeTab === 'convert' }]" @click="activeTab = 'convert'">📄 文档转换</button>
       <button :class="['tab', { active: activeTab === 'excel' }]" @click="activeTab = 'excel'">📊 Excel 提取</button>
+      <button :class="['tab', { active: activeTab === 'sql' }]" @click="activeTab = 'sql'">🗄️ SQL 执行</button>
     </div>
 
     <!-- ======== 时间戳转换 ======== -->
@@ -252,6 +338,113 @@ function copyExcelResult() {
           <div v-if="excelResult.result.length > 20" class="hint">仅显示前 20 条</div>
         </div>
         <button class="btn small" @click="copyExcelResult">📋 复制结果</button>
+      </div>
+    </div>
+
+    <!-- ======== SQL 执行 ======== -->
+    <div v-if="activeTab === 'sql'" class="tool-panel">
+      <!-- 未登录提示 -->
+      <div v-if="!isLoggedIn" class="notice warn">
+        🔒 <strong>需要登录</strong> — SQL 执行涉及数据库操作，请先 <a :href="loginUrl" class="login-link">登录</a> 后使用。
+        <span class="hint" style="display:inline;margin-left:0.5rem">（登录后可查看和执行 SQL）</span>
+      </div>
+
+      <div class="form-group">
+        <label>SQL 语句（支持多段，以 ; 分隔）</label>
+        <textarea v-model="sqlInput" rows="8" class="input textarea" placeholder="-- 查询用户&#10;SELECT * FROM user WHERE id = ${id};&#10;&#10;-- 统计数量&#10;SELECT count(*) as cnt FROM user WHERE status = ${status};" :disabled="!isLoggedIn || sqlLoading"></textarea>
+        <span class="hint">使用 <code v-pre>${paramName}</code> 定义占位符，执行前会提示输入参数值</span>
+      </div>
+
+      <!-- 参数输入 -->
+      <div v-if="paramKeys.length && !sqlResult?.results?.some(r => r.executedSql)" class="params-section">
+        <div class="form-group" v-for="key in paramKeys" :key="key">
+          <label>参数：<code v-pre>${{ '{' + key + '}' }}</code></label>
+          <input v-model="sqlParams[key]" :placeholder="'输入 ' + key + ' 的值'" class="input" :disabled="sqlLoading" />
+        </div>
+        <button class="btn" :disabled="!isLoggedIn || sqlLoading || !sqlInput.trim()" @click="handleExecute">
+          {{ !isLoggedIn ? '🔒 请先登录' : sqlLoading ? '执行中...' : '🚀 执行 SQL' }}
+        </button>
+      </div>
+
+      <!-- 分析 / 执行按钮（没有参数时直接执行，有参数时先分析） -->
+      <div v-if="!paramKeys.length || sqlResult?.results?.some(r => r.executedSql)">
+        <button v-if="!paramKeys.length" class="btn" :disabled="!isLoggedIn || sqlLoading || !sqlInput.trim()" @click="handleAnalyze">
+          {{ !isLoggedIn ? '🔒 请先登录' : sqlLoading ? '处理中...' : (paramKeys.length ? '🔄 重新分析' : '🔍 分析并执行') }}
+        </button>
+      </div>
+
+      <div v-if="sqlError" class="error">{{ sqlError }}</div>
+
+      <!-- 结果展示 -->
+      <div v-if="sqlResult" class="result-area">
+        <div class="result-meta">
+          共 {{ sqlResult.statementCount }} 段 SQL
+          <span v-if="sqlResult.params?.length" class="badge">需 {{ sqlResult.params.length }} 个参数</span>
+        </div>
+
+        <div v-for="(r, idx) in sqlResult.results" :key="idx" class="sql-result-item">
+          <div class="result-header" @click="toggleResult(idx)">
+            <span class="result-idx">#{{ idx + 1 }}</span>
+            <span class="result-duration" v-if="r.durationMs > 0">{{ r.durationMs }}ms</span>
+            <span class="result-type" v-if="r.query">SELECT</span>
+            <span class="result-type else" v-else-if="r.affectedRows >= 0">DML ({{ r.affectedRows }} rows)</span>
+            <span class="result-type err" v-if="r.error">ERROR</span>
+            <span class="toggle-icon">{{ expandedResults.has(idx) ? '▶' : '▼' }}</span>
+          </div>
+
+          <div v-if="!expandedResults.has(idx)" class="result-body">
+            <!-- 注释 -->
+            <div v-if="r.comment" class="sql-comment">-- {{ r.comment }}</div>
+
+            <!-- 原始 SQL -->
+            <div class="sql-label">原始 SQL：</div>
+            <pre class="sql-block">{{ r.originalSql }}</pre>
+
+            <!-- 执行 SQL -->
+            <div v-if="r.executedSql" class="sql-label">执行 SQL：</div>
+            <pre v-if="r.executedSql" class="sql-block executed">{{ r.executedSql }}</pre>
+
+            <!-- 未解析占位符 -->
+            <div v-if="r.hasUnresolvedParams && r.unresolvedParams?.length" class="notice warn">
+              ⚠️ 存在未替换的占位符：{{ r.unresolvedParams.join(', ') }}
+            </div>
+
+            <!-- 错误 -->
+            <div v-if="r.error" class="error">{{ r.error }}</div>
+
+            <!-- 查询结果 -->
+            <div v-if="r.query && r.columns?.length" class="table-wrap">
+              <div class="table-info">{{ r.rows?.length || 0 }} 行
+                <span v-if="r.rows?.length >= 1000" class="hint">（最多显示 1000 行）</span>
+              </div>
+              <table class="sql-table">
+                <thead>
+                  <tr>
+                    <th class="row-num">#</th>
+                    <th v-for="col in r.columns" :key="col">{{ col }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, ri) in r.rows" :key="ri">
+                    <td class="row-num">{{ ri + 1 }}</td>
+                    <td v-for="col in r.columns" :key="col">{{ formatCell(row[col]) }}</td>
+                  </tr>
+                  <tr v-if="!r.rows?.length">
+                    <td :colspan="(r.columns?.length || 1) + 1" class="empty-row">无匹配数据</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- DML 结果 -->
+            <div v-if="!r.query && !r.error && r.affectedRows >= 0" class="dml-result">
+              影响行数：<strong>{{ r.affectedRows }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 带参数执行的复制结果 -->
+        <button v-if="sqlResult.results?.length" class="btn small" @click="copySqlResult">📋 复制结果 JSON</button>
       </div>
     </div>
   </div>
@@ -404,5 +597,190 @@ h1 { color: #2c3e50; margin-bottom: 0.3rem; }
   overflow-y: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* ---- SQL 执行 ---- */
+.textarea {
+  resize: vertical;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.params-section {
+  background: #f0f7ff;
+  border: 1px solid #d0e3f7;
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 0.5rem 0;
+}
+.notice {
+  padding: 0.5rem 0.8rem;
+  border-radius: 6px;
+  margin-bottom: 0.8rem;
+  font-size: 0.9rem;
+}
+.notice.warn {
+  background: #fff8e1;
+  color: #8d6e00;
+  border: 1px solid #ffe082;
+}
+.login-link {
+  color: #e65100;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.login-link:hover {
+  color: #bf360c;
+}
+.result-area {
+  margin-top: 1rem;
+}
+.result-meta {
+  font-size: 0.9rem;
+  color: #555;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.badge {
+  display: inline-block;
+  background: #e3f2fd;
+  color: #1565c0;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 10px;
+}
+.sql-result-item {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+}
+.result-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  background: #f5f5f5;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.85rem;
+}
+.result-header:hover { background: #eee; }
+.result-idx {
+  font-weight: 600;
+  color: #2c3e50;
+  min-width: 2rem;
+}
+.result-duration {
+  color: #888;
+  font-size: 0.8rem;
+}
+.result-type {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: #e3f2fd;
+  color: #1565c0;
+  font-weight: 600;
+}
+.result-type.else {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+.result-type.err {
+  background: #fce4ec;
+  color: #c62828;
+}
+.toggle-icon {
+  margin-left: auto;
+  color: #999;
+  font-size: 0.75rem;
+}
+.result-body {
+  padding: 0.8rem;
+}
+.sql-comment {
+  color: #6a9955;
+  font-size: 0.85rem;
+  font-family: 'Consolas', monospace;
+  margin-bottom: 0.5rem;
+}
+.sql-label {
+  font-size: 0.8rem;
+  color: #888;
+  margin-top: 0.3rem;
+  margin-bottom: 0.2rem;
+}
+.sql-block {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 0.5rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+  margin: 0 0 0.5rem 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.sql-block.executed {
+  background: #f0f7ff;
+  color: #1a1a1a;
+  border: 1px solid #c8e1ff;
+}
+.table-wrap {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+}
+.table-info {
+  font-size: 0.8rem;
+  color: #888;
+  margin-bottom: 0.3rem;
+}
+.sql-table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  width: 100%;
+}
+.sql-table th {
+  background: #f5f5f5;
+  border: 1px solid #dee2e6;
+  padding: 0.3rem 0.5rem;
+  white-space: nowrap;
+  text-align: left;
+  font-weight: 600;
+  color: #333;
+  position: sticky;
+  top: 0;
+}
+.sql-table td {
+  border: 1px solid #dee2e6;
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-num {
+  color: #999;
+  width: 2rem;
+  min-width: 2rem;
+  text-align: center;
+  font-size: 0.75rem;
+}
+.empty-row {
+  text-align: center;
+  color: #aaa;
+  padding: 1rem !important;
+}
+.dml-result {
+  padding: 0.5rem;
+  background: #f0fdf0;
+  border: 1px solid #c8e6c9;
+  border-radius: 6px;
+  font-size: 0.85rem;
 }
 </style>

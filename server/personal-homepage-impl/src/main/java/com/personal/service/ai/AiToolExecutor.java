@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ public class AiToolExecutor {
     private final ToolsService toolsService;
     private final TempFileService tempFileService;
 
+    @Autowired
     public AiToolExecutor(BlogService blogService, ProjectService projectService,
                           UserService userService, ToolsService toolsService,
                           TempFileService tempFileService) {

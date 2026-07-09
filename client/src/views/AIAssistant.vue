@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
-import { sendAiMessage } from '../api'
+import { sendAiMessage, uploadFile } from '../api'
 import type { ChatMessage } from '../types'
-import axios from 'axios'
 
 const messages = ref<ChatMessage[]>([])
 const conversationId = ref<string>('')
@@ -62,11 +61,7 @@ async function handleFileUpload(e: Event) {
 
   try {
     // 1. 上传文件
-    const formData = new FormData()
-    formData.append('file', file)
-    const uploadRes = await axios.post('/api/tools/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    const uploadRes = await uploadFile(file)
     const fileId = uploadRes.data.data?.fileId
 
     // 2. 将文件信息加入聊天

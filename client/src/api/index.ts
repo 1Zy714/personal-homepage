@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ApiResult, PageData, BlogItem, BlogDetail, BlogQuery, BlogForm, Project, ProjectQuery, ProjectStats, ProjectForm, ContactForm, ContactItem, LoginForm, LoginResult, UserProfile, AiChatRequest, AiChatResponse } from '../types'
+import type { ApiResult, PageData, BlogItem, BlogDetail, BlogQuery, BlogForm, Project, ProjectQuery, ProjectStats, ProjectForm, ContactForm, ContactItem, LoginForm, LoginResult, UserProfile, AiChatRequest, AiChatResponse, TimestampRequest, TimestampResponse, ExcelExtractResponse, SqlExecuteResponse } from '../types'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || 'http://localhost:8080/api',
@@ -198,6 +198,25 @@ export function extractExcel(
   if (formatTemplate) formData.append('formatTemplate', formatTemplate)
   if (sheetName) formData.append('sheetName', sheetName)
   return api.post<ApiResult<ExcelExtractResponse>>('/tools/excel/extract', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+// SQL 执行
+export function executeSql(data: { sql: string; params?: Record<string, string> }) {
+  return api.post<ApiResult<SqlExecuteResponse>>('/tools/sql/execute', data)
+}
+
+// 文件上传（返回文件ID，供 AI 工具处理）
+export interface UploadResponse {
+  fileId: string
+  originalName: string
+  size: number
+}
+
+export function uploadFile(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return api.post<ApiResult<UploadResponse>>('/tools/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }

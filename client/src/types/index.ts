@@ -173,3 +173,33 @@ export interface ExcelExtractResponse {
   result: string[]
   raw: string[][]
 }
+
+// ---- SQL 执行 ----
+export interface SqlExecuteRequest {
+  sql: string
+  params?: Record<string, string>
+}
+
+export interface SqlParamInfo {
+  name: string
+}
+
+export interface SqlStatementResult {
+  originalSql: string
+  comment: string
+  executedSql: string
+  hasUnresolvedParams: boolean
+  unresolvedParams: string[]
+  durationMs: number
+  columns: string[]
+  rows: Record<string, any>[]
+  affectedRows: number
+  query: boolean
+  error: string
+}
+
+export interface SqlExecuteResponse {
+  params: SqlParamInfo[]
+  statementCount: number
+  results: SqlStatementResult[]
+}
